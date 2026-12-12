@@ -299,7 +299,8 @@
         .hidden {
             display: none !important;
         }
-    </style>
+    #format-toggle,#flip-toggle,#axis-yaw,#axis-x,#axis-stick,#btn-orientation {display:none!important}
+</style>
 <style>
 #preview {display:none;position:fixed;inset:0;width:100%;height:100%;object-fit:contain;background:#000;z-index:-1}
 body.cinematic #preview {display:block;z-index:0;pointer-events:none}
@@ -577,7 +578,7 @@ body.cinematic .touch-pad,body.cinematic .crane-track {background:#1115;backdrop
 
         function handleDollyTouch(e) {
             e.preventDefault();
-            const touch = e.touches[0];
+            const touch = e.targetTouches[0];
             if (!touch) return;
             const rect = dollyPad.getBoundingClientRect();
             const cx = rect.left + rect.width / 2;
@@ -611,7 +612,7 @@ body.cinematic .touch-pad,body.cinematic .crane-track {background:#1115;backdrop
 
         function handleCraneTouch(e) {
             e.preventDefault();
-            const touch = e.touches[0];
+            const touch = e.targetTouches[0];
             if (!touch) return;
             const rect = cranePad.getBoundingClientRect();
             const cy = rect.top + rect.height / 2;
@@ -668,31 +669,21 @@ body.cinematic .touch-pad,body.cinematic .crane-track {background:#1115;backdrop
         });
     </script>
 <script>
-let live=false, portrait=false, walk=false, body=true, turn=0, mediaCall=null, recorder=null, chunks=[], saveUrl=null, videoLink=null;
+let live=false, portrait=true, walk=false, body=true, turn=0, mediaCall=null, recorder=null, chunks=[], saveUrl=null, videoLink=null;
 const $=id=>document.getElementById(id), canvas=$('preview'), video=$('incoming'), ctx=canvas.getContext('2d');
-const rotationKey='fcRotationV31';
-turn=Number(localStorage.getItem(rotationKey)??2);if(!Number.isInteger(turn)||turn<0||turn>3)turn=2;
-let axisYaw=localStorage.getItem('fcYawV31')==='normal'?1:-1;
-let axisX=localStorage.getItem('fcMotionXV31')==='normal'?1:-1;
-let axisStick=localStorage.getItem('fcStickXV31')==='inverted'?-1:1;
-function axisLabels(){ $('axis-yaw').textContent='Yaw: '+(axisYaw===-1?'corrected':'normal');$('axis-x').textContent='Motion X: '+(axisX===-1?'corrected':'normal');$('axis-stick').textContent='Stick X: '+(axisStick===-1?'inverted':'normal');$('flip-toggle').textContent='Rotate '+turn*90+'°'; }
-$('axis-yaw').onclick=()=>{axisYaw*=-1;localStorage.setItem('fcYawV31',axisYaw===1?'normal':'corrected');axisLabels();};
-$('axis-x').onclick=()=>{axisX*=-1;localStorage.setItem('fcMotionXV31',axisX===1?'normal':'corrected');axisLabels();};
-$('axis-stick').onclick=()=>{axisStick*=-1;localStorage.setItem('fcStickXV31',axisStick===-1?'inverted':'normal');axisLabels();};
-axisLabels();
+turn=2;
+const axisYaw=-1, axisX=-1, axisStick=1;
 function status(t){$('video-status').textContent=t;}
 function syncCinema(){if(conn?.open)conn.send({type:'cinematic',portrait,walk,body,live});}
-function stopLive(){if(recorder?.state==='recording')recorder.stop(); if(mediaCall){const c=mediaCall;mediaCall=null;c.close();} if(videoLink){videoLink.close();videoLink=null;} video.srcObject=null;live=false;portrait=false;body=false;syncCinema();document.body.classList.remove('cinematic');$('live-toggle').textContent='Live View';$('format-toggle').textContent='16:9';$('record-toggle').disabled=true;}
+function stopLive(){if(recorder?.state==='recording')recorder.stop(); if(mediaCall){const c=mediaCall;mediaCall=null;c.close();} if(videoLink){videoLink.close();videoLink=null;} video.srcObject=null;live=false;body=false;syncCinema();document.body.classList.remove('cinematic');$('live-toggle').textContent='Live View';$('format-toggle').textContent='9:16';$('record-toggle').disabled=true;}
 function startLive(){if(!conn?.open)return;live=true;body=true;document.body.classList.add('cinematic');$('live-toggle').textContent='Stop Live';status('Starting native NUI…');syncCinema();conn.send({type:'requestVideo'});}
 $('live-toggle').onclick=()=>{if(live){conn?.open&&conn.send({type:'stopVideo'});stopLive();}else startLive();};
 const originalConnect=connectToFiveM;
 connectToFiveM=function(id){originalConnect(id);peer.on('call',call=>{if(!live||![`frostyy-cam-${id.trim().toLowerCase()}`,`frostyy-video-${id.trim().toLowerCase()}`].includes(call.peer)){call.close();return;}mediaCall=call;call.answer();call.on('stream',stream=>{video.srcObject=stream;video.play().catch(()=>status('Tap Live to retry'));status('Live • video only');$('record-toggle').disabled=false;});call.on('close',()=>{if(mediaCall===call){mediaCall=null;status('Stream closed — restart Live');$('record-toggle').disabled=true;}});});};
-$('format-toggle').onclick=()=>{if(recorder?.state==='recording')return;portrait=!portrait;$('format-toggle').textContent=portrait?'9:16':'16:9';syncCinema();};
 $('walk-toggle').onclick=()=>{if(body){body=false;walk=true;}else if(walk){walk=false;}else{body=true;} $('walk-toggle').textContent=body?'Body':walk?'Ground':'Fly';syncCinema();};
-$('flip-toggle').onclick=()=>{if(recorder?.state!=='recording')turn=(turn+1)%4;localStorage.setItem(rotationKey,String(turn));$('flip-toggle').textContent='Rotate '+turn*90+'°';};
 function draw(){requestAnimationFrame(draw);if(!live||video.readyState<2)return;const w=video.videoWidth,h=video.videoHeight;const cw=portrait?h:w,ch=portrait?w:h;if(canvas.width!==cw||canvas.height!==ch){if(recorder?.state==='recording')return;canvas.width=cw;canvas.height=ch;}ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,cw,ch);ctx.translate(cw/2,ch/2);const angle=(portrait?-1:0)+turn;ctx.rotate(angle*Math.PI/2);const scale=Math.min(cw/(angle%2?h:w),ch/(angle%2?w:h));ctx.scale(scale,scale);ctx.drawImage(video,-w/2,-h/2,w,h);}
 draw();
-$('record-toggle').onclick=()=>{if(recorder?.state==='recording'){recorder.stop();return;}try{if(!canvas.captureStream||!window.MediaRecorder)throw Error('Recording unsupported; use OS screen recording');const mime=['video/mp4','video/webm;codecs=vp8','video/webm'].find(t=>MediaRecorder.isTypeSupported(t));const stream=canvas.captureStream(30);recorder=new MediaRecorder(stream,mime?{mimeType:mime,videoBitsPerSecond:8000000}:undefined);chunks=[];recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data);};recorder.onstop=()=>{stream.getTracks().forEach(t=>t.stop());if(saveUrl)URL.revokeObjectURL(saveUrl);const blob=new Blob(chunks,{type:recorder.mimeType});saveUrl=URL.createObjectURL(blob);const a=$('save-video');a.href=saveUrl;a.download='Frostyy-'+Date.now()+(blob.type.includes('mp4')?'.mp4':'.webm');a.hidden=false;$('record-toggle').textContent='● REC';status('Recording ready to save');};recorder.start(1000);$('record-toggle').textContent='■ STOP';status('Recording…');}catch(e){status(e.message);}};
+$('record-toggle').onclick=()=>{if(recorder?.state==='recording'){recorder.stop();return;}try{if(!canvas.captureStream||!window.MediaRecorder)throw Error('Recording unsupported; use OS screen recording');const mime=['video/mp4','video/webm;codecs=vp8','video/webm'].find(t=>MediaRecorder.isTypeSupported(t));const stream=canvas.captureStream(30);recorder=new MediaRecorder(stream,mime?{mimeType:mime,videoBitsPerSecond:16000000}:undefined);chunks=[];recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data);};recorder.onstop=()=>{stream.getTracks().forEach(t=>t.stop());if(saveUrl)URL.revokeObjectURL(saveUrl);const blob=new Blob(chunks,{type:recorder.mimeType});saveUrl=URL.createObjectURL(blob);const a=$('save-video');a.href=saveUrl;a.download='Frostyy-'+Date.now()+(blob.type.includes('mp4')?'.mp4':'.webm');a.hidden=false;$('record-toggle').textContent='● REC';status('Recording ready to save');};recorder.start(1000);$('record-toggle').textContent='■ STOP';status('Recording…');}catch(e){status(e.message);}};
 function resetStick(){moveStick={x:0,y:0,z:0};stickNub.style.transform='translate(0px,0px)';craneNub.style.transform='translateY(0px)';}
 window.addEventListener('touchcancel',resetStick);window.addEventListener('blur',resetStick);document.addEventListener('visibilitychange',()=>{if(document.hidden)resetStick();});
 </script></body>
