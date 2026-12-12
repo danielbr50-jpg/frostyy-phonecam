@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <title>Frostyy PhoneCam 3.1.8</title>
+    <title>Frostyy PhoneCam 3.1.11</title>
     <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
     <style>
         * {
@@ -331,8 +331,50 @@ body.clean-view #preview {pointer-events:auto;}
 .center-rig {grid-template-columns:1fr 1fr 38px;}
 body.cinematic .center-rig {grid-template-columns: minmax(0,112px) minmax(0,112px) 38px;gap:8px;}
 #look-pad .stick-nub {width:48px;height:48px} #look-pad::after {content:'LOOK';position:absolute;bottom:5px;font-size:9px;color:#ddd;pointer-events:none}
+
+body.cinematic .center-rig {left:50%;right:auto;transform:translateX(-50%);width:min(calc(100% - 32px),440px);height:auto;grid-template-columns:minmax(0,1fr) 44px minmax(0,1fr);gap:12px;align-items:stretch;bottom:calc(132px + env(safe-area-inset-bottom,0px));}
+body.cinematic .touch-pad {aspect-ratio:1;min-width:0;border-radius:24px;box-shadow:none;background:#10121755;}
+#dolly-pad{grid-column:1;grid-row:1} #look-pad{grid-column:3;grid-row:1} #crane-pad{grid-column:2;grid-row:1;min-width:0;box-shadow:none;border-radius:24px;padding:12px 0;}
+#dolly-pad .stick-nub,#look-pad .stick-nub{width:44%;height:auto;aspect-ratio:1;box-shadow:none;}
+#dolly-pad::after,#look-pad::after{position:absolute;bottom:7px;content:'MOVE';font-size:10px;letter-spacing:.1em;color:#ddd;pointer-events:none} #look-pad::after{content:'LOOK'}
+.crane-nub{width:30px;height:30px;flex-shrink:0}.crane-label{font-size:9px}
+body.cinematic .bottom-dock{width:min(calc(100% - 24px),460px);left:50%;right:auto;transform:translateX(-50%);display:flex;flex-direction:column;gap:12px;padding:12px 14px;}
+body.cinematic .lens-selector{gap:12px} body.cinematic .lens-circle{width:40px;height:40px;transform:none}
+body.cinematic .action-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;align-items:center;width:100%;}
+body.cinematic .action-grid button,body.cinematic .action-grid a{height:44px;display:flex;align-items:center;justify-content:center;border-radius:14px;font-size:12px;text-decoration:none;white-space:nowrap;}
+#cinema-tools,#btn-orientation,#format-toggle,#flip-toggle,#axis-yaw,#axis-x,#axis-stick{display:none!important}
+#save-video[hidden]{display:flex!important;opacity:.35;pointer-events:none} #save-video{border:1px solid #ffffff24;background:#ffffff12;color:white} #btn-settings{font-size:22px!important}
+body.controller-only #preview{visibility:hidden} body.controller-only{background:radial-gradient(ellipse at 50% 35%,#252a33,#0b0d12 75%)}
+body.controller-only .center-rig{width:min(calc(100% - 20px),540px);grid-template-columns:minmax(0,1fr) 48px minmax(0,1fr);gap:10px;bottom:auto;top:43%;transform:translate(-50%,-50%)}
+body.controller-only .touch-pad,body.controller-only .crane-track{background:#ffffff09;border-color:#ffffff30} body.controller-only #record-toggle{opacity:.35} body.controller-only #btn-clean-feed{visibility:hidden}
+#controller-title{display:none;position:fixed;top:17%;left:0;right:0;text-align:center;pointer-events:none} body.controller-only #controller-title{display:block} #controller-title small{display:block;color:#a1a1aa;letter-spacing:.18em;font-size:10px;margin-bottom:8px} #controller-title strong{font-size:23px;font-weight:600}
+#setting-live{accent-color:#30d158;width:20px;height:20px} #settings-panel .switch-row{display:flex;align-items:center;justify-content:space-between;padding:12px;background:#ffffff09;border-radius:12px}
+@media(max-height:500px){body.cinematic .center-rig{width:300px;bottom:85px;gap:8px}body.cinematic .bottom-dock{gap:4px;padding:4px}body.cinematic .lens-circle{width:30px;height:30px}body.cinematic .action-grid button,body.cinematic .action-grid a{height:32px}body.controller-only .center-rig{top:48%;bottom:auto;width:330px}body.controller-only #controller-title{display:none}}
 </style></head>
-<body>
+<style>
+/* Symmetric layout: equal outer tracks, fixed central track, explicit dimensions. */
+html,body{overflow:hidden;overscroll-behavior:none}
+body.cinematic .center-rig,body.cinematic.controller-only .center-rig{position:fixed;left:50%;right:auto;margin:0;display:grid;grid-template-columns:minmax(0,1fr) 46px minmax(0,1fr);grid-template-rows:1fr;gap:12px;justify-content:stretch;align-items:stretch;width:min(calc(100% - 32px),340px);height:auto;transform:translateX(-50%);bottom:calc(145px + env(safe-area-inset-bottom,0px));top:auto}
+body.cinematic .center-rig #dolly-pad,body.cinematic .center-rig #look-pad{width:100%;height:auto;aspect-ratio:1;min-width:0;max-width:none;justify-self:stretch;margin:0;padding:0;display:flex;align-items:center;justify-content:center;border-radius:24px}
+body.cinematic .center-rig #crane-pad{width:100%;height:100%;margin:0;justify-self:stretch;position:relative;display:flex;align-items:center;justify-content:center;padding:0}
+#crane-pad .crane-label{position:absolute;top:10px}#crane-pad .crane-label:last-child{top:auto;bottom:10px}
+body.cinematic #dolly-pad .stick-nub,body.cinematic #look-pad .stick-nub{width:44%;height:auto;aspect-ratio:1;flex:none}
+body.cinematic.controller-only .center-rig{width:min(calc(100% - 24px),460px);grid-template-columns:minmax(0,1fr) 52px minmax(0,1fr);top:43%;bottom:auto;transform:translate(-50%,-50%)}
+body.cinematic .bottom-dock{width:min(calc(100% - 32px),440px);padding:10px 0;gap:12px;bottom:max(8px,env(safe-area-inset-bottom));}
+body.cinematic .action-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;justify-content:stretch}
+body.cinematic .action-grid>*{min-width:0;width:100%;margin:0;padding:0}
+#btn-settings{font-family:inherit;font-size:23px!important}#btn-settings svg{width:22px;height:22px;display:block}
+@media(max-height:500px){body.cinematic .center-rig{width:min(calc(100% - 32px),260px);bottom:90px;gap:10px}body.cinematic.controller-only .center-rig{width:min(calc(100% - 24px),300px);top:42%;bottom:auto}body.cinematic .bottom-dock{gap:4px;padding:4px 0}}
+
+/* Compact live controls: mirrored outer columns, fixed centre, tight dock spacing. */
+body.cinematic:not(.controller-only) .center-rig{width:min(calc(100% - 24px),440px);grid-template-columns:minmax(0,1fr) 42px minmax(0,1fr);gap:clamp(12px,4vw,24px);bottom:calc(max(8px,env(safe-area-inset-bottom,0px)) + 100px);}
+body.cinematic:not(.controller-only) .center-rig #dolly-pad,body.cinematic:not(.controller-only) .center-rig #look-pad{width:min(100%,112px);justify-self:start;}
+body.cinematic:not(.controller-only) .center-rig #look-pad{justify-self:end;}
+body.cinematic:not(.controller-only) .bottom-dock{gap:6px;padding:4px 0;}
+body.cinematic:not(.controller-only) .lens-circle{width:36px;height:36px;}
+body.cinematic:not(.controller-only) .action-grid button,body.cinematic:not(.controller-only) .action-grid a{height:42px;}
+@media(max-height:500px){body.cinematic:not(.controller-only) .center-rig{width:min(calc(100% - 24px),330px);bottom:calc(max(8px,env(safe-area-inset-bottom,0px)) + 86px);gap:12px;}body.cinematic:not(.controller-only) .center-rig #dolly-pad,body.cinematic:not(.controller-only) .center-rig #look-pad{width:min(100%,88px);}body.cinematic:not(.controller-only) .lens-circle{width:30px;height:30px;}body.cinematic:not(.controller-only) .action-grid button,body.cinematic:not(.controller-only) .action-grid a{height:36px;}}
+</style><body>
 <canvas id="preview"></canvas><video id="incoming" autoplay playsinline muted hidden></video>
 
     <!-- iOS / Android Sensor Permission & Pairing Overlay -->
@@ -358,7 +400,7 @@ body.cinematic .center-rig {grid-template-columns: minmax(0,112px) minmax(0,112p
     </header>
 
     <!-- Center Touch Rig (Movement Joystick + Vertical Crane Slider) -->
-    <main class="center-rig">
+    <div id="controller-title"><small>FROSTYY PHONECAM</small><strong>Controller mode</strong></div><main class="center-rig">
         <div id="dolly-pad" class="touch-pad glass">
             <div class="pad-grid"></div>
             <div class="telemetry-readout">
@@ -387,14 +429,14 @@ body.cinematic .center-rig {grid-template-columns: minmax(0,112px) minmax(0,112p
             <button class="lens-circle" data-fov="18">3x</button>
         </div>
 
-        <div id="cinema-tools"><button id="live-toggle" class="pill-btn">Live View</button><button id="format-toggle" class="pill-btn">9:16</button><button id="walk-toggle" class="pill-btn">Body</button><button id="record-toggle" class="pill-btn" disabled>● REC</button><button id="flip-toggle" class="pill-btn">Rotate 180°</button><button id="axis-yaw" class="pill-btn">Yaw: corrected</button><button id="axis-x" class="pill-btn">Motion X: corrected</button><button id="axis-stick" class="pill-btn">Stick X: normal</button><a id="save-video" hidden>Save video</a><span id="video-status"></span></div>
-        <div class="action-grid">
+        <div id="cinema-tools"><button id="live-toggle" class="pill-btn">Live View</button><button id="format-toggle" class="pill-btn">9:16</button><button id="walk-toggle" class="pill-btn">Body</button><button id="flip-toggle" class="pill-btn">Rotate 180°</button><button id="axis-yaw" class="pill-btn">Yaw: corrected</button><button id="axis-x" class="pill-btn">Motion X: corrected</button><button id="axis-stick" class="pill-btn">Stick X: normal</button><span id="video-status"></span></div>
+        <div class="action-grid"><button id="record-toggle" class="action-btn" disabled>● REC</button><a id="save-video" hidden aria-label="Save video">↓ Save</a>
             <button id="btn-calibrate" class="action-btn primary">Recenter</button>
-            <button id="btn-settings" class="action-btn" aria-label="Settings">⚙</button><button id="btn-attach" class="action-btn">Rolling Shot</button>
+            <button id="btn-settings" class="action-btn" aria-label="Settings">⚙︎</button><button id="btn-attach" class="action-btn">Rolling Shot</button>
         </div>
     </footer>
 
-    <div id="settings-sheet" hidden><section id="settings-panel" role="dialog" aria-modal="true" aria-label="Camera settings"><div style="display:flex;justify-content:space-between;align-items:center"><strong>Camera settings</strong><button id="settings-close">Done</button></div><label>Recording format<select id="setting-format"><option value="portrait">9:16 — Portrait</option><option value="landscape">16:9 — Widescreen</option></select></label><label>Camera mode<select id="setting-mode"><option value="body">Body Cam</option><option value="attach">Vehicle Mount / Rolling Shot</option><option value="ground">Ground Cam</option><option value="fly">Free Cam</option></select></label><div id="settings-message" role="status"></div><label>Movement sensitivity (X / Y / Z) <output id="out-gain"></output><input id="setting-gain" type="range" min="0.2" max="4" step="0.1" value="0.7"></label><label>Look speed (degrees/sec) <output id="out-look"></output><input id="setting-look" type="range" min="30" max="360" step="10" value="150"></label><label>Movement speed <output id="out-speed"></output><input id="setting-speed" type="range" min="0.2" max="4" step="0.1" value="1.5"></label><label>Camera response (higher = faster) <output id="out-smooth"></output><input id="setting-smooth" type="range" min="2" max="30" step="0.5" value="14"></label><label>Handheld sway <output id="out-sway"></output><input id="setting-sway" type="range" min="0" max="1.2" step="0.05" value="0.35"></label><label><input id="setting-dof" type="checkbox"> Depth of field</label><label><input id="setting-follow" type="checkbox" checked> Follow vehicle heading</label><label><input id="setting-drive" type="checkbox" checked> Drive while mounted</label></section></div>
+    <div id="settings-sheet" hidden><section id="settings-panel" role="dialog" aria-modal="true" aria-label="Camera settings"><div style="display:flex;justify-content:space-between;align-items:center"><strong>Camera settings</strong><button id="settings-close">Done</button></div><label class="switch-row">Live View <input id="setting-live" type="checkbox" checked></label><label>Recording format<select id="setting-format"><option value="portrait">9:16 — Portrait</option><option value="landscape">16:9 — Widescreen</option></select></label><label>Camera mode<select id="setting-mode"><option value="body">Body Cam</option><option value="attach">Vehicle Mount / Rolling Shot</option><option value="ground">Ground Cam</option><option value="fly">Free Cam</option></select></label><div id="settings-message" role="status"></div><label>Movement sensitivity (X / Y / Z) <output id="out-gain"></output><input id="setting-gain" type="range" min="0.2" max="4" step="0.1" value="0.7"></label><label>Look speed (degrees/sec) <output id="out-look"></output><input id="setting-look" type="range" min="30" max="360" step="10" value="150"></label><label>Movement speed <output id="out-speed"></output><input id="setting-speed" type="range" min="0.2" max="4" step="0.1" value="1.5"></label><label>Camera response (higher = faster) <output id="out-smooth"></output><input id="setting-smooth" type="range" min="2" max="30" step="0.5" value="14"></label><label>Handheld sway <output id="out-sway"></output><input id="setting-sway" type="range" min="0" max="1.2" step="0.05" value="0.35"></label><label><input id="setting-dof" type="checkbox"> Depth of field</label><label><input id="setting-follow" type="checkbox" checked> Follow vehicle heading</label><label><input id="setting-drive" type="checkbox" checked> Drive while mounted</label></section></div>
     <script>
         // ====================================================================
         // 1. GIMBAL-LOCK-FREE 3D ROTATION MATRIX (W3C Z-X'-Y'' -> GTA V)
@@ -719,8 +761,8 @@ const $=id=>document.getElementById(id), canvas=$('preview'), video=$('incoming'
 const axisYaw=1, axisStick=1;
 function status(t){$('video-status').textContent=t; if(!video.srcObject) $('status-text').textContent=t;}
 function syncCinema(){if(conn?.open)conn.send({type:'cinematic',portrait,walk,body,live});}
-function stopLive(){resetStick();document.body.classList.remove('clean-view');if(recorder?.state==='recording')recorder.stop(); if(mediaCall){const c=mediaCall;mediaCall=null;c.close();} if(videoLink){videoLink.close();videoLink=null;} video.srcObject=null;live=false;body=false;syncCinema();document.body.classList.remove('cinematic');$('live-toggle').textContent='Live View';$('format-toggle').textContent=portrait?'9:16':'16:9';$('record-toggle').disabled=true;}
-function startLive(){if(!conn?.open)return;live=true;body=true;document.body.classList.add('cinematic');$('live-toggle').textContent='Stop Live';status('Starting native NUI…');syncCinema();conn.send({type:'requestVideo',portrait});}
+function stopLive(){resetStick();document.body.classList.remove('clean-view');if(recorder?.state==='recording')recorder.stop(); if(mediaCall){const c=mediaCall;mediaCall=null;c.close();} if(videoLink){videoLink.close();videoLink=null;} video.srcObject=null;live=false;syncCinema();document.body.classList.add('cinematic','controller-only');$('live-toggle').textContent='Live View';$('format-toggle').textContent=portrait?'9:16':'16:9';$('record-toggle').disabled=true;}
+function startLive(){if(!conn?.open)return;live=true;document.body.classList.remove('controller-only');document.body.classList.add('cinematic');$('live-toggle').textContent='Stop Live';status('Starting native NUI…');syncCinema();conn.send({type:'requestVideo',portrait,body,walk});}
 $('live-toggle').onclick=()=>{if(live){conn?.open&&conn.send({type:'stopVideo'});stopLive();}else startLive();};
 const originalConnect=connectToFiveM;
 connectToFiveM=function(id){originalConnect(id);peer.on('call',call=>{if(!live||![`frostyy-cam-${id.trim().toLowerCase()}`,`frostyy-video-${id.trim().toLowerCase()}`].includes(call.peer)){call.close();return;}mediaCall=call;call.answer();call.on('stream',stream=>{lastVideoTime=-1;video.srcObject=stream;video.play().catch(()=>status('Tap Live to retry'));status('Live • video only'); updateFormatLabel();$('record-toggle').disabled=false;});call.on('close',()=>{if(mediaCall===call){mediaCall=null;status('Stream closed — restart Live');$('record-toggle').disabled=true;}});});};
@@ -738,8 +780,9 @@ function movementStrength(radius) { return Math.min(1, joystickGain * Math.pow(M
 const prefs=[['gain','joystickGain'],['look','lookSpeed'],['speed','moveSpeed'],['smooth','smoothness'],['sway','sway'],['dof','dof'],['follow','followHeading'],['drive','driveWhileAttached']];
 function sendPreferences(){const payload={type:'settings'};for(const [id,key] of prefs){const el=$('setting-'+id);const val=el.type==='checkbox'?el.checked:Number(el.value);if(id==='gain')joystickGain=val;else if(id==='look')lookSpeed=val;else payload[key]=val;const out=$('out-'+id);if(out)out.textContent=String(val); }if(conn?.open)conn.send(payload);}
 for(const [id] of prefs){const el=$('setting-'+id);try{const v=localStorage.getItem((id==='gain'?'pc316-':'pc312-')+id);if(v!==null){if(el.type==='checkbox')el.checked=v==='true';else el.value=v;}}catch(e){}el.addEventListener('input',()=>{try{localStorage.setItem((id==='gain'?'pc316-':'pc312-')+id,el.type==='checkbox'?el.checked:el.value);}catch(e){}sendPreferences();});}sendPreferences();
-function updateFormatLabel(){ $('status-text').textContent='LIVE · 3.1.8 · '+(portrait?'9:16':'16:9'); }
+function updateFormatLabel(){ $('status-text').textContent='LIVE · 3.1.11 · '+(portrait?'9:16':'16:9'); }
 $('setting-format').onchange=()=>{if(recorder && recorder.state!=='inactive'){ $('setting-format').value=portrait?'portrait':'landscape'; $('settings-message').textContent='Stop recording before changing format.'; return;} portrait=$('setting-format').value==='portrait'; $('settings-message').textContent=''; lastVideoTime=-1; syncCinema(); if(video.srcObject)updateFormatLabel();};
+$('setting-live').onchange=()=>{if($('setting-live').checked){startLive();}else{if(recorder?.state==='recording'){ $('setting-live').checked=true; $('settings-message').textContent='Stop recording before disabling Live View.';return;}if(conn?.open)conn.send({type:'stopVideo'});stopLive();$('status-text').textContent='CONTROL · 3.1.11';}};
 $('btn-settings').onclick=()=>{resetStick();$('settings-sheet').hidden=false;};$('settings-close').onclick=()=>{$('settings-sheet').hidden=true;};$('settings-sheet').onclick=e=>{if(e.target===$('settings-sheet'))$('settings-sheet').hidden=true;};
 $('setting-mode').onchange=()=>{if(!conn?.open)return;resetStick();const mode=$('setting-mode').value;$('settings-message').textContent='';if(mode==='attach'){conn.send({type:'mode',mode:'attach'});return;}body=mode==='body';walk=mode==='ground';conn.send({type:'mode',mode:'freecam'});syncCinema();};
 </script></body>
