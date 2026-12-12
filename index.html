@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <title>Frostyy PhoneCam 3.1.5</title>
+    <title>Frostyy PhoneCam 3.1.7</title>
     <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
     <style>
         * {
@@ -394,7 +394,7 @@ body.cinematic .center-rig {grid-template-columns: minmax(0,112px) minmax(0,112p
         </div>
     </footer>
 
-    <div id="settings-sheet" hidden><section id="settings-panel" role="dialog" aria-modal="true" aria-label="Camera settings"><div style="display:flex;justify-content:space-between;align-items:center"><strong>Camera settings</strong><button id="settings-close">Done</button></div><label>Camera mode<select id="setting-mode"><option value="body">Body Cam</option><option value="attach">Vehicle Mount / Rolling Shot</option><option value="ground">Ground Cam</option><option value="fly">Free Cam</option></select></label><div id="settings-message" role="status"></div><label>Joystick sensitivity <output id="out-gain"></output><input id="setting-gain" type="range" min="1" max="4" step="0.1" value="1.6"></label><label>Look speed (degrees/sec) <output id="out-look"></output><input id="setting-look" type="range" min="30" max="360" step="10" value="150"></label><label>Movement speed <output id="out-speed"></output><input id="setting-speed" type="range" min="0.2" max="4" step="0.1" value="1.5"></label><label>Camera response (higher = faster) <output id="out-smooth"></output><input id="setting-smooth" type="range" min="2" max="30" step="0.5" value="14"></label><label>Handheld sway <output id="out-sway"></output><input id="setting-sway" type="range" min="0" max="1.2" step="0.05" value="0.35"></label><label><input id="setting-dof" type="checkbox"> Depth of field</label><label><input id="setting-follow" type="checkbox" checked> Follow vehicle heading</label><label><input id="setting-drive" type="checkbox" checked> Drive while mounted</label></section></div>
+    <div id="settings-sheet" hidden><section id="settings-panel" role="dialog" aria-modal="true" aria-label="Camera settings"><div style="display:flex;justify-content:space-between;align-items:center"><strong>Camera settings</strong><button id="settings-close">Done</button></div><label>Camera mode<select id="setting-mode"><option value="body">Body Cam</option><option value="attach">Vehicle Mount / Rolling Shot</option><option value="ground">Ground Cam</option><option value="fly">Free Cam</option></select></label><div id="settings-message" role="status"></div><label>Movement sensitivity (X / Y / Z) <output id="out-gain"></output><input id="setting-gain" type="range" min="0.2" max="4" step="0.1" value="0.7"></label><label>Look speed (degrees/sec) <output id="out-look"></output><input id="setting-look" type="range" min="30" max="360" step="10" value="150"></label><label>Movement speed <output id="out-speed"></output><input id="setting-speed" type="range" min="0.2" max="4" step="0.1" value="1.5"></label><label>Camera response (higher = faster) <output id="out-smooth"></output><input id="setting-smooth" type="range" min="2" max="30" step="0.5" value="14"></label><label>Handheld sway <output id="out-sway"></output><input id="setting-sway" type="range" min="0" max="1.2" step="0.05" value="0.35"></label><label><input id="setting-dof" type="checkbox"> Depth of field</label><label><input id="setting-follow" type="checkbox" checked> Follow vehicle heading</label><label><input id="setting-drive" type="checkbox" checked> Drive while mounted</label></section></div>
     <script>
         // ====================================================================
         // 1. GIMBAL-LOCK-FREE 3D ROTATION MATRIX (W3C Z-X'-Y'' -> GTA V)
@@ -617,7 +617,7 @@ body.cinematic .center-rig {grid-template-columns: minmax(0,112px) minmax(0,112p
             const rect = dollyPad.getBoundingClientRect();
             const cx = rect.left + rect.width / 2;
             const cy = rect.top + rect.height / 2;
-            const maxR = Math.min(rect.width, rect.height) * 0.36 / joystickGain;
+            const maxR = Math.min(rect.width, rect.height) * 0.42;
 
             let dx = touch.clientX - cx;
             let dy = touch.clientY - cy;
@@ -628,8 +628,11 @@ body.cinematic .center-rig {grid-template-columns: minmax(0,112px) minmax(0,112p
             }
 
             stickNub.style.transform = `translate(${dx}px, ${dy}px)`;
-            moveStick.x = +(dx / maxR).toFixed(3);
-            moveStick.y = +(-dy / maxR).toFixed(3);
+            const radius = Math.hypot(dx, dy) / maxR;
+            const strength = movementStrength(radius);
+            const factor = radius > 0 ? strength / radius : 0;
+            moveStick.x = +(dx / maxR * factor).toFixed(3);
+            moveStick.y = +(-dy / maxR * factor).toFixed(3);
         }
 
         dollyPad.addEventListener('touchstart', handleDollyTouch, { passive: false });
@@ -658,11 +661,11 @@ body.cinematic .center-rig {grid-template-columns: minmax(0,112px) minmax(0,112p
             if (!touch) return;
             const rect = cranePad.getBoundingClientRect();
             const cy = rect.top + rect.height / 2;
-            const maxH = rect.height * 0.35 / joystickGain;
+            const maxH = rect.height * 0.35;
             const dy = Math.max(-maxH, Math.min(maxH, touch.clientY - cy));
 
             craneNub.style.transform = `translateY(${dy}px)`;
-            moveStick.z = +(-dy / maxH).toFixed(3);
+            moveStick.z = +(-Math.sign(dy) * movementStrength(Math.abs(dy) / maxH)).toFixed(3);
         }
 
         cranePad.addEventListener('touchstart', handleCraneTouch, { passive: false });
@@ -720,7 +723,7 @@ function stopLive(){resetStick();document.body.classList.remove('clean-view');if
 function startLive(){if(!conn?.open)return;live=true;body=true;document.body.classList.add('cinematic');$('live-toggle').textContent='Stop Live';status('Starting native NUI…');syncCinema();conn.send({type:'requestVideo'});}
 $('live-toggle').onclick=()=>{if(live){conn?.open&&conn.send({type:'stopVideo'});stopLive();}else startLive();};
 const originalConnect=connectToFiveM;
-connectToFiveM=function(id){originalConnect(id);peer.on('call',call=>{if(!live||![`frostyy-cam-${id.trim().toLowerCase()}`,`frostyy-video-${id.trim().toLowerCase()}`].includes(call.peer)){call.close();return;}mediaCall=call;call.answer();call.on('stream',stream=>{lastVideoTime=-1;video.srcObject=stream;video.play().catch(()=>status('Tap Live to retry'));status('Live • video only'); $('status-text').textContent='LIVE · 3.1.5 · 9:16';$('record-toggle').disabled=false;});call.on('close',()=>{if(mediaCall===call){mediaCall=null;status('Stream closed — restart Live');$('record-toggle').disabled=true;}});});};
+connectToFiveM=function(id){originalConnect(id);peer.on('call',call=>{if(!live||![`frostyy-cam-${id.trim().toLowerCase()}`,`frostyy-video-${id.trim().toLowerCase()}`].includes(call.peer)){call.close();return;}mediaCall=call;call.answer();call.on('stream',stream=>{lastVideoTime=-1;video.srcObject=stream;video.play().catch(()=>status('Tap Live to retry'));status('Live • video only'); $('status-text').textContent='LIVE · 3.1.7 · 9:16';$('record-toggle').disabled=false;});call.on('close',()=>{if(mediaCall===call){mediaCall=null;status('Stream closed — restart Live');$('record-toggle').disabled=true;}});});};
 $('walk-toggle').onclick=()=>{if(body){body=false;walk=true;}else if(walk){walk=false;}else{body=true;} $('walk-toggle').textContent=body?'Body':walk?'Ground':'Fly';syncCinema();};
 let lastVideoTime=-1;
 function draw(){if(typeof video.requestVideoFrameCallback==='function')video.requestVideoFrameCallback(draw);else requestAnimationFrame(draw);if(!live||video.readyState<2)return;if(!video.requestVideoFrameCallback){if(video.currentTime===lastVideoTime)return;lastVideoTime=video.currentTime;}const w=video.videoWidth,h=video.videoHeight;if(!w||!h)return;const cw=h,ch=w;if(canvas.width!==cw||canvas.height!==ch){if(recorder?.state==='recording')return;canvas.width=cw;canvas.height=ch;}ctx.setTransform(1,0,0,1,0,0);ctx.translate(cw/2,ch/2);ctx.scale(-1,1);const angle=1;ctx.rotate(angle*Math.PI/2);const scale=Math.min(cw/(angle%2?h:w),ch/(angle%2?w:h));ctx.scale(scale,scale);ctx.drawImage(video,-w/2,-h/2,w,h);}
@@ -730,10 +733,11 @@ canvas.addEventListener('click',()=>{if(document.body.classList.contains('clean-
 function resetStick(){resetLook();moveStick={x:0,y:0,z:0};stickNub.style.transform='translate(0px,0px)';craneNub.style.transform='translateY(0px)';}
 window.addEventListener('touchcancel',resetStick);window.addEventListener('blur',resetStick);document.addEventListener('visibilitychange',()=>{if(document.hidden)resetStick();});
 
-let joystickGain=1.6;
+let joystickGain=0.7;
+function movementStrength(radius) { return Math.min(1, joystickGain * Math.pow(Math.max(0, (Math.min(1, radius) - 0.08) / 0.92), 1.7)); }
 const prefs=[['gain','joystickGain'],['look','lookSpeed'],['speed','moveSpeed'],['smooth','smoothness'],['sway','sway'],['dof','dof'],['follow','followHeading'],['drive','driveWhileAttached']];
 function sendPreferences(){const payload={type:'settings'};for(const [id,key] of prefs){const el=$('setting-'+id);const val=el.type==='checkbox'?el.checked:Number(el.value);if(id==='gain')joystickGain=val;else if(id==='look')lookSpeed=val;else payload[key]=val;const out=$('out-'+id);if(out)out.textContent=String(val); }if(conn?.open)conn.send(payload);}
-for(const [id] of prefs){const el=$('setting-'+id);try{const v=localStorage.getItem('pc312-'+id);if(v!==null){if(el.type==='checkbox')el.checked=v==='true';else el.value=v;}}catch(e){}el.addEventListener('input',()=>{try{localStorage.setItem('pc312-'+id,el.type==='checkbox'?el.checked:el.value);}catch(e){}sendPreferences();});}sendPreferences();
+for(const [id] of prefs){const el=$('setting-'+id);try{const v=localStorage.getItem((id==='gain'?'pc316-':'pc312-')+id);if(v!==null){if(el.type==='checkbox')el.checked=v==='true';else el.value=v;}}catch(e){}el.addEventListener('input',()=>{try{localStorage.setItem((id==='gain'?'pc316-':'pc312-')+id,el.type==='checkbox'?el.checked:el.value);}catch(e){}sendPreferences();});}sendPreferences();
 $('btn-settings').onclick=()=>{resetStick();$('settings-sheet').hidden=false;};$('settings-close').onclick=()=>{$('settings-sheet').hidden=true;};$('settings-sheet').onclick=e=>{if(e.target===$('settings-sheet'))$('settings-sheet').hidden=true;};
 $('setting-mode').onchange=()=>{if(!conn?.open)return;resetStick();const mode=$('setting-mode').value;$('settings-message').textContent='';if(mode==='attach'){conn.send({type:'mode',mode:'attach'});return;}body=mode==='body';walk=mode==='ground';conn.send({type:'mode',mode:'freecam'});syncCinema();};
 </script></body>
