@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <title>Frostyy PhoneCam 3.1.4</title>
+    <title>Frostyy PhoneCam 3.1.5</title>
     <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
     <style>
         * {
@@ -720,7 +720,7 @@ function stopLive(){resetStick();document.body.classList.remove('clean-view');if
 function startLive(){if(!conn?.open)return;live=true;body=true;document.body.classList.add('cinematic');$('live-toggle').textContent='Stop Live';status('Starting native NUI…');syncCinema();conn.send({type:'requestVideo'});}
 $('live-toggle').onclick=()=>{if(live){conn?.open&&conn.send({type:'stopVideo'});stopLive();}else startLive();};
 const originalConnect=connectToFiveM;
-connectToFiveM=function(id){originalConnect(id);peer.on('call',call=>{if(!live||![`frostyy-cam-${id.trim().toLowerCase()}`,`frostyy-video-${id.trim().toLowerCase()}`].includes(call.peer)){call.close();return;}mediaCall=call;call.answer();call.on('stream',stream=>{lastVideoTime=-1;video.srcObject=stream;video.play().catch(()=>status('Tap Live to retry'));status('Live • video only'); $('status-text').textContent='LIVE · 3.1.4 · 9:16';$('record-toggle').disabled=false;});call.on('close',()=>{if(mediaCall===call){mediaCall=null;status('Stream closed — restart Live');$('record-toggle').disabled=true;}});});};
+connectToFiveM=function(id){originalConnect(id);peer.on('call',call=>{if(!live||![`frostyy-cam-${id.trim().toLowerCase()}`,`frostyy-video-${id.trim().toLowerCase()}`].includes(call.peer)){call.close();return;}mediaCall=call;call.answer();call.on('stream',stream=>{lastVideoTime=-1;video.srcObject=stream;video.play().catch(()=>status('Tap Live to retry'));status('Live • video only'); $('status-text').textContent='LIVE · 3.1.5 · 9:16';$('record-toggle').disabled=false;});call.on('close',()=>{if(mediaCall===call){mediaCall=null;status('Stream closed — restart Live');$('record-toggle').disabled=true;}});});};
 $('walk-toggle').onclick=()=>{if(body){body=false;walk=true;}else if(walk){walk=false;}else{body=true;} $('walk-toggle').textContent=body?'Body':walk?'Ground':'Fly';syncCinema();};
 let lastVideoTime=-1;
 function draw(){if(typeof video.requestVideoFrameCallback==='function')video.requestVideoFrameCallback(draw);else requestAnimationFrame(draw);if(!live||video.readyState<2)return;if(!video.requestVideoFrameCallback){if(video.currentTime===lastVideoTime)return;lastVideoTime=video.currentTime;}const w=video.videoWidth,h=video.videoHeight;if(!w||!h)return;const cw=h,ch=w;if(canvas.width!==cw||canvas.height!==ch){if(recorder?.state==='recording')return;canvas.width=cw;canvas.height=ch;}ctx.setTransform(1,0,0,1,0,0);ctx.translate(cw/2,ch/2);ctx.scale(-1,1);const angle=1;ctx.rotate(angle*Math.PI/2);const scale=Math.min(cw/(angle%2?h:w),ch/(angle%2?w:h));ctx.scale(scale,scale);ctx.drawImage(video,-w/2,-h/2,w,h);}
