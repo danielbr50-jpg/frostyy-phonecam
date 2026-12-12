@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <title>Frostyy PhoneCam 3.1.1</title>
+    <title>Frostyy PhoneCam 3.1.3</title>
     <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
     <style>
         * {
@@ -325,6 +325,8 @@ body.cinematic #cinema-tools {justify-content:center;margin:3px;}
 body.cinematic .lens-selector {margin:0;}
 body.clean-view .top-bar,body.clean-view .center-rig,body.clean-view .bottom-dock {display:none!important;}
 body.clean-view #preview {pointer-events:auto;}
+
+#settings-sheet[hidden]{display:none!important} #settings-sheet{position:fixed;inset:0;z-index:20;background:#0008;display:flex;align-items:flex-end;justify-content:center;padding:12px;box-sizing:border-box} #settings-panel{width:min(100%,440px);max-height:80dvh;overflow:auto;background:#202124;color:white;border:1px solid #ffffff30;border-radius:22px;padding:18px;box-sizing:border-box;padding-bottom:max(18px,env(safe-area-inset-bottom));} #settings-panel label{display:block;margin:14px 0;font-size:14px} #settings-panel input[type=range]{width:100%;accent-color:#eee;touch-action:pan-x} #settings-panel select{width:100%;padding:10px;background:#35363a;color:white;border-radius:10px} #settings-panel output{float:right;color:#ccc} #settings-panel button{color:white;background:#444;border:0;border-radius:10px;padding:10px} body.clean-view #settings-sheet{display:none!important}
 </style></head>
 <body>
 <canvas id="preview"></canvas><video id="incoming" autoplay playsinline muted hidden></video>
@@ -383,10 +385,11 @@ body.clean-view #preview {pointer-events:auto;}
         <div id="cinema-tools"><button id="live-toggle" class="pill-btn">Live View</button><button id="format-toggle" class="pill-btn">9:16</button><button id="walk-toggle" class="pill-btn">Body</button><button id="record-toggle" class="pill-btn" disabled>● REC</button><button id="flip-toggle" class="pill-btn">Rotate 180°</button><button id="axis-yaw" class="pill-btn">Yaw: corrected</button><button id="axis-x" class="pill-btn">Motion X: corrected</button><button id="axis-stick" class="pill-btn">Stick X: normal</button><a id="save-video" hidden>Save video</a><span id="video-status"></span></div>
         <div class="action-grid">
             <button id="btn-calibrate" class="action-btn primary">Recenter</button>
-            <button id="btn-attach" class="action-btn">Rolling Shot</button>
+            <button id="btn-settings" class="action-btn" aria-label="Settings">⚙</button><button id="btn-attach" class="action-btn">Rolling Shot</button>
         </div>
     </footer>
 
+    <div id="settings-sheet" hidden><section id="settings-panel" role="dialog" aria-modal="true" aria-label="Camera settings"><div style="display:flex;justify-content:space-between;align-items:center"><strong>Camera settings</strong><button id="settings-close">Done</button></div><label>Camera mode<select id="setting-mode"><option value="body">Body Cam</option><option value="attach">Vehicle Mount / Rolling Shot</option><option value="ground">Ground Cam</option><option value="fly">Free Cam</option></select></label><div id="settings-message" role="status"></div><label>Joystick sensitivity <output id="out-gain"></output><input id="setting-gain" type="range" min="1" max="4" step="0.1" value="1.6"></label><label>Movement speed <output id="out-speed"></output><input id="setting-speed" type="range" min="0.2" max="4" step="0.1" value="1.5"></label><label>Camera response (higher = faster) <output id="out-smooth"></output><input id="setting-smooth" type="range" min="2" max="30" step="0.5" value="14"></label><label>Handheld sway <output id="out-sway"></output><input id="setting-sway" type="range" min="0" max="1.2" step="0.05" value="0.35"></label><label><input id="setting-dof" type="checkbox"> Depth of field</label><label><input id="setting-follow" type="checkbox" checked> Follow vehicle heading</label><label><input id="setting-drive" type="checkbox" checked> Drive while mounted</label></section></div>
     <script>
         // ====================================================================
         // 1. GIMBAL-LOCK-FREE 3D ROTATION MATRIX (W3C Z-X'-Y'' -> GTA V)
@@ -514,16 +517,18 @@ body.clean-view #preview {pointer-events:auto;}
                     document.getElementById('status-text').textContent = `LIVE • ${cleanId}`;
                     calibrateNow();
                     startLive();
+                    sendPreferences();
                 });
 
                 conn.on('data', (data) => {
                     if (!data) return;
-                    if(data.type === 'videoStatus' || data.type === 'videoError'){status(data.message);} else if (data.type === 'calibrateNow') {
+                    if(data.type==='settingsNotice'){ $('settings-message').textContent=data.message; } else if(data.type === 'videoStatus' || data.type === 'videoError'){status(data.message);} else if (data.type === 'calibrateNow') {
                         calibrateNow();
                     } else if (data.type === 'hudState') {
                         // PC HUD state is independent of the mobile overlay.
                     } else if (data.type === 'modeState') {
                         currentMode = data.mode;
+                        if(data.mode==='attach') $('setting-mode').value='attach'; else if($('setting-mode').value==='attach') $('setting-mode').value=body?'body':walk?'ground':'fly';
                         document.getElementById('btn-attach').classList.toggle('primary', currentMode === 'attach');
                     }
                 });
@@ -599,7 +604,7 @@ body.clean-view #preview {pointer-events:auto;}
             const rect = dollyPad.getBoundingClientRect();
             const cx = rect.left + rect.width / 2;
             const cy = rect.top + rect.height / 2;
-            const maxR = Math.min(rect.width, rect.height) * 0.36;
+            const maxR = Math.min(rect.width, rect.height) * 0.36 / joystickGain;
 
             let dx = touch.clientX - cx;
             let dy = touch.clientY - cy;
@@ -632,7 +637,7 @@ body.clean-view #preview {pointer-events:auto;}
             if (!touch) return;
             const rect = cranePad.getBoundingClientRect();
             const cy = rect.top + rect.height / 2;
-            const maxH = rect.height * 0.35;
+            const maxH = rect.height * 0.35 / joystickGain;
             const dy = Math.max(-maxH, Math.min(maxH, touch.clientY - cy));
 
             craneNub.style.transform = `translateY(${dy}px)`;
@@ -694,13 +699,21 @@ function stopLive(){document.body.classList.remove('clean-view');if(recorder?.st
 function startLive(){if(!conn?.open)return;live=true;body=true;document.body.classList.add('cinematic');$('live-toggle').textContent='Stop Live';status('Starting native NUI…');syncCinema();conn.send({type:'requestVideo'});}
 $('live-toggle').onclick=()=>{if(live){conn?.open&&conn.send({type:'stopVideo'});stopLive();}else startLive();};
 const originalConnect=connectToFiveM;
-connectToFiveM=function(id){originalConnect(id);peer.on('call',call=>{if(!live||![`frostyy-cam-${id.trim().toLowerCase()}`,`frostyy-video-${id.trim().toLowerCase()}`].includes(call.peer)){call.close();return;}mediaCall=call;call.answer();call.on('stream',stream=>{video.srcObject=stream;video.play().catch(()=>status('Tap Live to retry'));status('Live • video only'); $('status-text').textContent='LIVE · 3.1.1 · 9:16';$('record-toggle').disabled=false;});call.on('close',()=>{if(mediaCall===call){mediaCall=null;status('Stream closed — restart Live');$('record-toggle').disabled=true;}});});};
+connectToFiveM=function(id){originalConnect(id);peer.on('call',call=>{if(!live||![`frostyy-cam-${id.trim().toLowerCase()}`,`frostyy-video-${id.trim().toLowerCase()}`].includes(call.peer)){call.close();return;}mediaCall=call;call.answer();call.on('stream',stream=>{lastVideoTime=-1;video.srcObject=stream;video.play().catch(()=>status('Tap Live to retry'));status('Live • video only'); $('status-text').textContent='LIVE · 3.1.3 · 9:16';$('record-toggle').disabled=false;});call.on('close',()=>{if(mediaCall===call){mediaCall=null;status('Stream closed — restart Live');$('record-toggle').disabled=true;}});});};
 $('walk-toggle').onclick=()=>{if(body){body=false;walk=true;}else if(walk){walk=false;}else{body=true;} $('walk-toggle').textContent=body?'Body':walk?'Ground':'Fly';syncCinema();};
-function draw(){requestAnimationFrame(draw);if(!live||video.readyState<2)return;const w=video.videoWidth,h=video.videoHeight;const cw=h,ch=w;if(canvas.width!==cw||canvas.height!==ch){if(recorder?.state==='recording')return;canvas.width=cw;canvas.height=ch;}ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,cw,ch);ctx.translate(cw/2,ch/2);ctx.scale(-1,1);const angle=1;ctx.rotate(angle*Math.PI/2);const scale=Math.min(cw/(angle%2?h:w),ch/(angle%2?w:h));ctx.scale(scale,scale);ctx.drawImage(video,-w/2,-h/2,w,h);}
+let lastVideoTime=-1;
+function draw(){if(typeof video.requestVideoFrameCallback==='function')video.requestVideoFrameCallback(draw);else requestAnimationFrame(draw);if(!live||video.readyState<2)return;if(!video.requestVideoFrameCallback){if(video.currentTime===lastVideoTime)return;lastVideoTime=video.currentTime;}const w=video.videoWidth,h=video.videoHeight;if(!w||!h)return;const cw=h,ch=w;if(canvas.width!==cw||canvas.height!==ch){if(recorder?.state==='recording')return;canvas.width=cw;canvas.height=ch;}ctx.setTransform(1,0,0,1,0,0);ctx.translate(cw/2,ch/2);ctx.scale(-1,1);const angle=1;ctx.rotate(angle*Math.PI/2);const scale=Math.min(cw/(angle%2?h:w),ch/(angle%2?w:h));ctx.scale(scale,scale);ctx.drawImage(video,-w/2,-h/2,w,h);}
 draw();
-$('record-toggle').onclick=()=>{if(recorder?.state==='recording'){recorder.stop();return;}try{if(!canvas.captureStream||!window.MediaRecorder)throw Error('Recording unsupported; use OS screen recording');const mime=['video/mp4','video/webm;codecs=vp8','video/webm'].find(t=>MediaRecorder.isTypeSupported(t));const stream=canvas.captureStream(30);recorder=new MediaRecorder(stream,mime?{mimeType:mime,videoBitsPerSecond:16000000}:undefined);chunks=[];recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data);};recorder.onstop=()=>{stream.getTracks().forEach(t=>t.stop());if(saveUrl)URL.revokeObjectURL(saveUrl);const blob=new Blob(chunks,{type:recorder.mimeType});saveUrl=URL.createObjectURL(blob);const a=$('save-video');a.href=saveUrl;a.download='Frostyy-'+Date.now()+(blob.type.includes('mp4')?'.mp4':'.webm');a.hidden=false;$('record-toggle').textContent='● REC';status('Recording ready to save');};recorder.start(1000);$('record-toggle').textContent='■ STOP';status('Recording…');}catch(e){status(e.message);}};
+$('record-toggle').onclick=()=>{if(recorder?.state==='recording'){recorder.stop();return;}try{if(!canvas.captureStream||!window.MediaRecorder)throw Error('Recording unsupported; use OS screen recording');const mime=['video/mp4','video/webm;codecs=vp8','video/webm'].find(t=>MediaRecorder.isTypeSupported(t));const stream=canvas.captureStream(60);recorder=new MediaRecorder(stream,mime?{mimeType:mime,videoBitsPerSecond:20000000}:undefined);chunks=[];recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data);};recorder.onstop=()=>{stream.getTracks().forEach(t=>t.stop());if(saveUrl)URL.revokeObjectURL(saveUrl);const blob=new Blob(chunks,{type:recorder.mimeType});saveUrl=URL.createObjectURL(blob);const a=$('save-video');a.href=saveUrl;a.download='Frostyy-'+Date.now()+(blob.type.includes('mp4')?'.mp4':'.webm');a.hidden=false;$('record-toggle').textContent='● REC';status('Recording ready to save');};recorder.start(1000);$('record-toggle').textContent='■ STOP';status('Recording…');}catch(e){status(e.message);}};
 canvas.addEventListener('click',()=>{if(document.body.classList.contains('clean-view')) document.body.classList.remove('clean-view');});
 function resetStick(){moveStick={x:0,y:0,z:0};stickNub.style.transform='translate(0px,0px)';craneNub.style.transform='translateY(0px)';}
 window.addEventListener('touchcancel',resetStick);window.addEventListener('blur',resetStick);document.addEventListener('visibilitychange',()=>{if(document.hidden)resetStick();});
+
+let joystickGain=1.6;
+const prefs=[['gain','joystickGain'],['speed','moveSpeed'],['smooth','smoothness'],['sway','sway'],['dof','dof'],['follow','followHeading'],['drive','driveWhileAttached']];
+function sendPreferences(){const payload={type:'settings'};for(const [id,key] of prefs){const el=$('setting-'+id);const val=el.type==='checkbox'?el.checked:Number(el.value);if(id==='gain')joystickGain=val;else payload[key]=val;const out=$('out-'+id);if(out)out.textContent=String(val); }if(conn?.open)conn.send(payload);}
+for(const [id] of prefs){const el=$('setting-'+id);try{const v=localStorage.getItem('pc312-'+id);if(v!==null){if(el.type==='checkbox')el.checked=v==='true';else el.value=v;}}catch(e){}el.addEventListener('input',()=>{try{localStorage.setItem('pc312-'+id,el.type==='checkbox'?el.checked:el.value);}catch(e){}sendPreferences();});}sendPreferences();
+$('btn-settings').onclick=()=>{resetStick();$('settings-sheet').hidden=false;};$('settings-close').onclick=()=>{$('settings-sheet').hidden=true;};$('settings-sheet').onclick=e=>{if(e.target===$('settings-sheet'))$('settings-sheet').hidden=true;};
+$('setting-mode').onchange=()=>{if(!conn?.open)return;resetStick();const mode=$('setting-mode').value;$('settings-message').textContent='';if(mode==='attach'){conn.send({type:'mode',mode:'attach'});return;}body=mode==='body';walk=mode==='ground';conn.send({type:'mode',mode:'freecam'});syncCinema();};
 </script></body>
 </html>
