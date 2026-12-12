@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <title>PhoneCam Pro Controller</title>
+    <title>Frostyy PhoneCam 3.1.1</title>
     <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
     <style>
         * {
@@ -310,6 +310,21 @@ body.cinematic .bottom-dock {background:linear-gradient(transparent,#08090be8);b
 body.cinematic .top-bar {background:#08090b99;}
 body.cinematic .touch-pad,body.cinematic .crane-track {background:#1115;backdrop-filter:none}
 #cinema-tools {display:flex;flex-wrap:wrap;gap:6px;margin-top:8px} #video-status {font-size:11px;padding:4px} #save-video {color:white}
+
+body.cinematic {padding:0; background:#000;}
+body.cinematic .top-bar {position:fixed;top:max(8px,env(safe-area-inset-top));left:10px;right:10px;background:none;}
+body.cinematic .center-rig {position:fixed;bottom:calc(120px + env(safe-area-inset-bottom, 0px));left:12px;right:12px;height:112px;grid-template-columns:112px 38px;margin:0;}
+body.cinematic .bottom-dock {position:fixed;bottom:max(8px,env(safe-area-inset-bottom));left:10px;right:10px;padding:8px;}
+body.cinematic .telemetry-readout,body.cinematic .pad-label, #live-toggle,#walk-toggle,#btn-attach,#video-status,.pad-grid {display:none!important;}
+body.cinematic .action-grid {display:flex;justify-content:center;margin:0;}
+body.cinematic .bottom-dock {display:grid;grid-template-columns:1fr 1fr;gap:4px;backdrop-filter:none;}
+body.cinematic .lens-selector {grid-column:1/-1;}
+body.cinematic .action-btn {padding:8px;font-size:12px;}
+body.cinematic .lens-circle {width:36px;height:36px;}
+body.cinematic #cinema-tools {justify-content:center;margin:3px;}
+body.cinematic .lens-selector {margin:0;}
+body.clean-view .top-bar,body.clean-view .center-rig,body.clean-view .bottom-dock {display:none!important;}
+body.clean-view #preview {pointer-events:auto;}
 </style></head>
 <body>
 <canvas id="preview"></canvas><video id="incoming" autoplay playsinline muted hidden></video>
@@ -318,7 +333,7 @@ body.cinematic .touch-pad,body.cinematic .crane-track {background:#1115;backdrop
     <div id="setup-modal" class="overlay-modal">
         <div class="modal-card glass">
             <h2>PhoneCam Pro</h2>
-            <p>Hold your phone naturally as if filming a car and tap below to start 6DoF motion tracking.</p>
+            <p>Hold your phone upright, connect and calibrate.</p>
             <input type="text" id="inp-pair-id" class="code-input" placeholder="F3D-XXXXX">
             <button id="btn-connect" class="start-btn">Enable Sensors & Connect</button>
         </div>
@@ -332,7 +347,7 @@ body.cinematic .touch-pad,body.cinematic .crane-track {background:#1115;backdrop
         </div>
         <div class="top-actions">
             <button id="btn-orientation" class="pill-btn glass">Portrait</button>
-            <button id="btn-clean-feed" class="pill-btn glass">HIDE HUD</button>
+            <button id="btn-clean-feed" class="pill-btn glass">CLEAN VIEW</button>
         </div>
     </header>
 
@@ -346,7 +361,7 @@ body.cinematic .touch-pad,body.cinematic .crane-track {background:#1115;backdrop
                 <span id="txt-yaw">Y: 0.0°</span>
             </div>
             <div id="stick-nub" class="stick-nub"></div>
-            <span class="pad-label">DOLLY / WALK (TOUCH & DRAG)</span>
+            <span class="pad-label"></span>
         </div>
 
         <div id="crane-pad" class="crane-track glass">
@@ -365,9 +380,9 @@ body.cinematic .touch-pad,body.cinematic .crane-track {background:#1115;backdrop
             <button class="lens-circle" data-fov="18">3x</button>
         </div>
 
-        <div id="cinema-tools"><button id="live-toggle" class="pill-btn">Live View</button><button id="format-toggle" class="pill-btn">16:9</button><button id="walk-toggle" class="pill-btn">Body</button><button id="record-toggle" class="pill-btn" disabled>● REC</button><button id="flip-toggle" class="pill-btn">Rotate 180°</button><button id="axis-yaw" class="pill-btn">Yaw: corrected</button><button id="axis-x" class="pill-btn">Motion X: corrected</button><button id="axis-stick" class="pill-btn">Stick X: normal</button><a id="save-video" hidden>Save video</a><span id="video-status"></span></div>
+        <div id="cinema-tools"><button id="live-toggle" class="pill-btn">Live View</button><button id="format-toggle" class="pill-btn">9:16</button><button id="walk-toggle" class="pill-btn">Body</button><button id="record-toggle" class="pill-btn" disabled>● REC</button><button id="flip-toggle" class="pill-btn">Rotate 180°</button><button id="axis-yaw" class="pill-btn">Yaw: corrected</button><button id="axis-x" class="pill-btn">Motion X: corrected</button><button id="axis-stick" class="pill-btn">Stick X: normal</button><a id="save-video" hidden>Save video</a><span id="video-status"></span></div>
         <div class="action-grid">
-            <button id="btn-calibrate" class="action-btn primary">Calibrate (Zero)</button>
+            <button id="btn-calibrate" class="action-btn primary">Recenter</button>
             <button id="btn-attach" class="action-btn">Rolling Shot</button>
         </div>
     </footer>
@@ -506,7 +521,7 @@ body.cinematic .touch-pad,body.cinematic .crane-track {background:#1115;backdrop
                     if(data.type === 'videoStatus' || data.type === 'videoError'){status(data.message);} else if (data.type === 'calibrateNow') {
                         calibrateNow();
                     } else if (data.type === 'hudState') {
-                        document.getElementById('btn-clean-feed').classList.toggle('active', Boolean(data.hidden));
+                        // PC HUD state is independent of the mobile overlay.
                     } else if (data.type === 'modeState') {
                         currentMode = data.mode;
                         document.getElementById('btn-attach').classList.toggle('primary', currentMode === 'attach');
@@ -535,12 +550,12 @@ body.cinematic .touch-pad,body.cinematic .crane-track {background:#1115;backdrop
             if (conn && conn.open && !document.hidden) {
                 conn.send({
                     type: 'sensor',
-                    pitch: relPitch,
-                    roll: relRoll,
+                    pitch: relPitch * 0.8,
+                    roll: relRoll * 0.35,
                     yaw: relYaw * axisYaw,
-                    ax: linearAccel.x * axisX,
-                    ay: linearAccel.y,
-                    az: linearAccel.z,
+                    ax: 0,
+                    ay: 0,
+                    az: 0,
                     mx: moveStick.x * axisStick,
                     my: moveStick.y,
                     mz: moveStick.z
@@ -568,6 +583,7 @@ body.cinematic .touch-pad,body.cinematic .crane-track {background:#1115;backdrop
             }
 
             startSensorListeners();
+            if (!document.getElementById('inp-pair-id').value.trim()) return;
             document.getElementById('setup-modal').classList.add('hidden');
             connectToFiveM(document.getElementById('inp-pair-id').value);
         });
@@ -658,7 +674,7 @@ body.cinematic .touch-pad,body.cinematic .crane-track {background:#1115;backdrop
         // Clean Feed (Hide PC UI completely)
         document.getElementById('btn-clean-feed').addEventListener('click', () => {
             if (navigator.vibrate) navigator.vibrate(20);
-            if (conn && conn.open) conn.send({ type: 'toggleCleanFeed' });
+            resetStick(); document.body.classList.add('clean-view');
         });
 
         // Portrait / Landscape Toggle
@@ -669,21 +685,21 @@ body.cinematic .touch-pad,body.cinematic .crane-track {background:#1115;backdrop
         });
     </script>
 <script>
-let live=false, portrait=true, walk=false, body=true, turn=0, mediaCall=null, recorder=null, chunks=[], saveUrl=null, videoLink=null;
+let live=false, portrait=true, walk=false, body=true, turn=2, mediaCall=null, recorder=null, chunks=[], saveUrl=null, videoLink=null;
 const $=id=>document.getElementById(id), canvas=$('preview'), video=$('incoming'), ctx=canvas.getContext('2d');
-turn=2;
-const axisYaw=-1, axisX=-1, axisStick=1;
-function status(t){$('video-status').textContent=t;}
+const axisYaw=1, axisStick=1;
+function status(t){$('video-status').textContent=t; if(!video.srcObject) $('status-text').textContent=t;}
 function syncCinema(){if(conn?.open)conn.send({type:'cinematic',portrait,walk,body,live});}
-function stopLive(){if(recorder?.state==='recording')recorder.stop(); if(mediaCall){const c=mediaCall;mediaCall=null;c.close();} if(videoLink){videoLink.close();videoLink=null;} video.srcObject=null;live=false;body=false;syncCinema();document.body.classList.remove('cinematic');$('live-toggle').textContent='Live View';$('format-toggle').textContent='9:16';$('record-toggle').disabled=true;}
+function stopLive(){document.body.classList.remove('clean-view');if(recorder?.state==='recording')recorder.stop(); if(mediaCall){const c=mediaCall;mediaCall=null;c.close();} if(videoLink){videoLink.close();videoLink=null;} video.srcObject=null;live=false;body=false;syncCinema();document.body.classList.remove('cinematic');$('live-toggle').textContent='Live View';$('format-toggle').textContent='9:16';$('record-toggle').disabled=true;}
 function startLive(){if(!conn?.open)return;live=true;body=true;document.body.classList.add('cinematic');$('live-toggle').textContent='Stop Live';status('Starting native NUI…');syncCinema();conn.send({type:'requestVideo'});}
 $('live-toggle').onclick=()=>{if(live){conn?.open&&conn.send({type:'stopVideo'});stopLive();}else startLive();};
 const originalConnect=connectToFiveM;
-connectToFiveM=function(id){originalConnect(id);peer.on('call',call=>{if(!live||![`frostyy-cam-${id.trim().toLowerCase()}`,`frostyy-video-${id.trim().toLowerCase()}`].includes(call.peer)){call.close();return;}mediaCall=call;call.answer();call.on('stream',stream=>{video.srcObject=stream;video.play().catch(()=>status('Tap Live to retry'));status('Live • video only');$('record-toggle').disabled=false;});call.on('close',()=>{if(mediaCall===call){mediaCall=null;status('Stream closed — restart Live');$('record-toggle').disabled=true;}});});};
+connectToFiveM=function(id){originalConnect(id);peer.on('call',call=>{if(!live||![`frostyy-cam-${id.trim().toLowerCase()}`,`frostyy-video-${id.trim().toLowerCase()}`].includes(call.peer)){call.close();return;}mediaCall=call;call.answer();call.on('stream',stream=>{video.srcObject=stream;video.play().catch(()=>status('Tap Live to retry'));status('Live • video only'); $('status-text').textContent='LIVE · 3.1.1 · 9:16';$('record-toggle').disabled=false;});call.on('close',()=>{if(mediaCall===call){mediaCall=null;status('Stream closed — restart Live');$('record-toggle').disabled=true;}});});};
 $('walk-toggle').onclick=()=>{if(body){body=false;walk=true;}else if(walk){walk=false;}else{body=true;} $('walk-toggle').textContent=body?'Body':walk?'Ground':'Fly';syncCinema();};
-function draw(){requestAnimationFrame(draw);if(!live||video.readyState<2)return;const w=video.videoWidth,h=video.videoHeight;const cw=portrait?h:w,ch=portrait?w:h;if(canvas.width!==cw||canvas.height!==ch){if(recorder?.state==='recording')return;canvas.width=cw;canvas.height=ch;}ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,cw,ch);ctx.translate(cw/2,ch/2);const angle=(portrait?-1:0)+turn;ctx.rotate(angle*Math.PI/2);const scale=Math.min(cw/(angle%2?h:w),ch/(angle%2?w:h));ctx.scale(scale,scale);ctx.drawImage(video,-w/2,-h/2,w,h);}
+function draw(){requestAnimationFrame(draw);if(!live||video.readyState<2)return;const w=video.videoWidth,h=video.videoHeight;const cw=h,ch=w;if(canvas.width!==cw||canvas.height!==ch){if(recorder?.state==='recording')return;canvas.width=cw;canvas.height=ch;}ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,cw,ch);ctx.translate(cw/2,ch/2);ctx.scale(-1,1);const angle=1;ctx.rotate(angle*Math.PI/2);const scale=Math.min(cw/(angle%2?h:w),ch/(angle%2?w:h));ctx.scale(scale,scale);ctx.drawImage(video,-w/2,-h/2,w,h);}
 draw();
 $('record-toggle').onclick=()=>{if(recorder?.state==='recording'){recorder.stop();return;}try{if(!canvas.captureStream||!window.MediaRecorder)throw Error('Recording unsupported; use OS screen recording');const mime=['video/mp4','video/webm;codecs=vp8','video/webm'].find(t=>MediaRecorder.isTypeSupported(t));const stream=canvas.captureStream(30);recorder=new MediaRecorder(stream,mime?{mimeType:mime,videoBitsPerSecond:16000000}:undefined);chunks=[];recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data);};recorder.onstop=()=>{stream.getTracks().forEach(t=>t.stop());if(saveUrl)URL.revokeObjectURL(saveUrl);const blob=new Blob(chunks,{type:recorder.mimeType});saveUrl=URL.createObjectURL(blob);const a=$('save-video');a.href=saveUrl;a.download='Frostyy-'+Date.now()+(blob.type.includes('mp4')?'.mp4':'.webm');a.hidden=false;$('record-toggle').textContent='● REC';status('Recording ready to save');};recorder.start(1000);$('record-toggle').textContent='■ STOP';status('Recording…');}catch(e){status(e.message);}};
+canvas.addEventListener('click',()=>{if(document.body.classList.contains('clean-view')) document.body.classList.remove('clean-view');});
 function resetStick(){moveStick={x:0,y:0,z:0};stickNub.style.transform='translate(0px,0px)';craneNub.style.transform='translateY(0px)';}
 window.addEventListener('touchcancel',resetStick);window.addEventListener('blur',resetStick);document.addEventListener('visibilitychange',()=>{if(document.hidden)resetStick();});
 </script></body>
