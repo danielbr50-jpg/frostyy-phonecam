@@ -300,8 +300,16 @@
             display: none !important;
         }
     </style>
-</head>
+<style>
+#preview {display:none;position:fixed;inset:0;width:100%;height:100%;object-fit:contain;background:#000;z-index:-1}
+body.cinematic #preview {display:block;z-index:0;pointer-events:none}
+body.cinematic .top-bar,body.cinematic .center-rig,body.cinematic .bottom-dock {position:relative;z-index:1}
+body.cinematic .center-rig {flex:0 0 145px;margin-top:auto;grid-template-columns:145px 48px;justify-content:space-between}
+body.cinematic .touch-pad,body.cinematic .crane-track {background:#1115;backdrop-filter:none}
+#cinema-tools {display:flex;flex-wrap:wrap;gap:6px;margin-top:8px} #video-status {font-size:11px;padding:4px} #save-video {color:white}
+</style></head>
 <body>
+<canvas id="preview"></canvas><video id="incoming" autoplay playsinline muted hidden></video>
 
     <!-- iOS / Android Sensor Permission & Pairing Overlay -->
     <div id="setup-modal" class="overlay-modal">
@@ -354,6 +362,7 @@
             <button class="lens-circle" data-fov="18">3x</button>
         </div>
 
+        <div id="cinema-tools"><button id="live-toggle" class="pill-btn">Live View</button><button id="format-toggle" class="pill-btn">16:9</button><button id="walk-toggle" class="pill-btn">Fly</button><button id="record-toggle" class="pill-btn" disabled>● REC</button><button id="flip-toggle" class="pill-btn">Rotate ±</button><a id="save-video" hidden>Save video</a><span id="video-status"></span></div>
         <div class="action-grid">
             <button id="btn-calibrate" class="action-btn primary">Calibrate (Zero)</button>
             <button id="btn-attach" class="action-btn">Rolling Shot</button>
@@ -433,7 +442,10 @@
         // ====================================================================
         // 2. SENSOR EVENT LISTENERS (60Hz Gyro + Linear Accelerometer)
         // ====================================================================
+        let sensorsStarted = false;
         function startSensorListeners() {
+            if (sensorsStarted) return;
+            sensorsStarted = true;
             window.addEventListener('deviceorientation', (e) => {
                 if (e.alpha === null && e.beta === null) return;
                 rawWorldAngles = computeCameraAnglesFromDevice(e.alpha, e.beta, e.gamma);
@@ -483,6 +495,7 @@
                     document.getElementById('status-dot').classList.add('live');
                     document.getElementById('status-text').textContent = `LIVE • ${cleanId}`;
                     calibrateNow();
+                    syncCinema();
                 });
 
                 conn.on('data', (data) => {
@@ -500,6 +513,8 @@
                 conn.on('close', () => {
                     document.getElementById('status-dot').classList.remove('live');
                     document.getElementById('status-text').textContent = 'Disconnected';
+                    stopLive();
+                    document.getElementById('setup-modal').classList.remove('hidden');
                 });
             });
         }
@@ -514,7 +529,7 @@
             document.getElementById('txt-roll').textContent  = `R: ${relRoll.toFixed(1)}°`;
             document.getElementById('txt-yaw').textContent   = `Y: ${relYaw.toFixed(1)}°`;
 
-            if (conn && conn.open) {
+            if (conn && conn.open && !document.hidden) {
                 conn.send({
                     type: 'sensor',
                     pitch: relPitch,
@@ -650,5 +665,23 @@
             calibrateNow();
         });
     </script>
-</body>
+<script>
+let live=false, portrait=false, walk=false, turn=-1, mediaCall=null, recorder=null, chunks=[], saveUrl=null, videoLink=null;
+const $=id=>document.getElementById(id), canvas=$('preview'), video=$('incoming'), ctx=canvas.getContext('2d');
+function status(t){$('video-status').textContent=t;}
+function syncCinema(){if(conn?.open)conn.send({type:'cinematic',portrait,walk});}
+function stopLive(){if(recorder?.state==='recording')recorder.stop(); if(mediaCall){const c=mediaCall;mediaCall=null;c.close();} if(videoLink){videoLink.close();videoLink=null;} video.srcObject=null;live=false;portrait=false;syncCinema();document.body.classList.remove('cinematic');$('live-toggle').textContent='Live View';$('format-toggle').textContent='16:9';$('record-toggle').disabled=true;}
+$('live-toggle').onclick=()=>{if(live){stopLive();return;}if(!conn?.open){status('Pair with FiveM first');return;}live=true;document.body.classList.add('cinematic');$('live-toggle').textContent='Stop Live';status('Waiting for PC capture…');const id=$('inp-pair-id').value.trim().toLowerCase();videoLink=peer.connect('frostyy-video-'+id,{serialization:'json'});videoLink.on('open',()=>videoLink.send({type:'requestVideo'}));videoLink.on('error',()=>{status('PC capture unavailable');stopLive();});videoLink.on('close',()=>{if(live){status('PC capture disconnected');stopLive();}});};
+// Accept media only from the companion matching the paired code.
+const originalConnect=connectToFiveM;
+connectToFiveM=function(id){originalConnect(id);peer.on('call',call=>{if(!live||call.peer!=='frostyy-video-'+id.trim().toLowerCase()){call.close();return;}mediaCall=call;call.answer();call.on('stream',stream=>{video.srcObject=stream;video.play().catch(()=>status('Tap Live to retry'));status('Live • video only');$('record-toggle').disabled=false;});call.on('close',()=>{if(mediaCall===call)stopLive();});});};
+$('format-toggle').onclick=()=>{if(recorder?.state==='recording')return;portrait=!portrait;$('format-toggle').textContent=portrait?'9:16':'16:9';syncCinema();};
+$('walk-toggle').onclick=()=>{walk=!walk;$('walk-toggle').textContent=walk?'Walk':'Fly';syncCinema();};
+$('flip-toggle').onclick=()=>{if(recorder?.state!=='recording')turn=-turn;};
+function draw(){requestAnimationFrame(draw);if(!live||video.readyState<2)return;const w=video.videoWidth,h=video.videoHeight;const cw=portrait?h:w,ch=portrait?w:h;if(canvas.width!==cw||canvas.height!==ch){if(recorder?.state==='recording')return;canvas.width=cw;canvas.height=ch;}ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,cw,ch);ctx.translate(cw/2,ch/2);if(portrait)ctx.rotate(turn*Math.PI/2);ctx.drawImage(video,-w/2,-h/2,w,h);}
+draw();
+$('record-toggle').onclick=()=>{if(recorder?.state==='recording'){recorder.stop();return;}try{if(!canvas.captureStream||!window.MediaRecorder)throw Error('Recording unsupported; use OS screen recording');const mime=['video/mp4','video/webm;codecs=vp8','video/webm'].find(t=>MediaRecorder.isTypeSupported(t));const stream=canvas.captureStream(30);recorder=new MediaRecorder(stream,mime?{mimeType:mime,videoBitsPerSecond:8000000}:undefined);chunks=[];recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data);};recorder.onstop=()=>{stream.getTracks().forEach(t=>t.stop());if(saveUrl)URL.revokeObjectURL(saveUrl);const blob=new Blob(chunks,{type:recorder.mimeType});saveUrl=URL.createObjectURL(blob);const a=$('save-video');a.href=saveUrl;a.download='Frostyy-'+Date.now()+(blob.type.includes('mp4')?'.mp4':'.webm');a.hidden=false;$('record-toggle').textContent='● REC';status('Recording ready to save');};recorder.start(1000);$('record-toggle').textContent='■ STOP';status('Recording…');}catch(e){status(e.message);}};
+function resetStick(){moveStick={x:0,y:0,z:0};stickNub.style.transform='translate(0px,0px)';craneNub.style.transform='translateY(0px)';}
+window.addEventListener('touchcancel',resetStick);window.addEventListener('blur',resetStick);document.addEventListener('visibilitychange',()=>{if(document.hidden)resetStick();});
+</script></body>
 </html>
